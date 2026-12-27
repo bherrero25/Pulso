@@ -2894,6 +2894,30 @@ async function renovarSesion() {
   } catch (e) { _refreshTimer = setTimeout(renovarSesion, 60000); }
 }
 
+// Reintenta la llamada de ENTRADA varias veces si la RED falla (un parpadeo de
+// conexión con el servidor), para no echar al usuario a la primera. Solo reintenta
+// fallos de red: una contraseña incorrecta devuelve respuesta y se trata normal.
+function _loginEsperar(ms) { return new Promise(r => setTimeout(r, ms)); }
+async function _loginFetchReintentos(email, pass, err, intentos = 4) {
+  let ultimoError;
+  for (let i = 0; i < intentos; i++) {
+    try {
+      return await fetch(`${SB_URL}/auth/v1/token?grant_type=password`, {
+        method: 'POST',
+        headers: { 'apikey': SB_KEY, 'Content-Type': 'application/json' },
+        body: JSON.stringify({ email, password: pass })
+      });
+    } catch (e) {
+      ultimoError = e;
+      if (i < intentos - 1) {
+        if (err) err.textContent = `Conectando… (reintento ${i + 2} de ${intentos})`;
+        await _loginEsperar(1500);
+      }
+    }
+  }
+  throw ultimoError;
+}
+
 async function doLogin() {
   const email = document.getElementById('loginEmail').value.trim();
   const pass = document.getElementById('loginPass').value;
@@ -2901,11 +2925,7 @@ async function doLogin() {
   err.textContent = '';
   if (!email || !pass) { err.textContent = 'Pon email y contraseña'; return; }
   try {
-    const r = await fetch(`${SB_URL}/auth/v1/token?grant_type=password`, {
-      method: 'POST',
-      headers: { 'apikey': SB_KEY, 'Content-Type': 'application/json' },
-      body: JSON.stringify({ email, password: pass })
-    });
+    const r = await _loginFetchReintentos(email, pass, err);
     const d = await r.json();
     if (!r.ok || !d.access_token) {
       const m = d.error_description || d.msg || '';
@@ -2941,7 +2961,7 @@ async function doLogin() {
 
 // ===== DETECTOR DE VERSIÓN NUEVA =====
 // Evita que un ordenador se quede con una versión vieja en caché sin enterarse.
-const PULSO_VERSION = '26.10.20-7';
+const PULSO_VERSION = '26.10.20-8';
 async function comprobarVersion() {
   try {
     const r = await fetch('version.json?t=' + Date.now(), { cache: 'no-store' });
