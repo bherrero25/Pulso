@@ -2961,7 +2961,7 @@ async function doLogin() {
 
 // ===== DETECTOR DE VERSIÓN NUEVA =====
 // Evita que un ordenador se quede con una versión vieja en caché sin enterarse.
-const PULSO_VERSION = '26.10.20-8';
+const PULSO_VERSION = '26.10.20-9';
 async function comprobarVersion() {
   try {
     const r = await fetch('version.json?t=' + Date.now(), { cache: 'no-store' });
@@ -8357,7 +8357,8 @@ function openModalAgenda(id) {
   const hoy = new Date().toISOString().split('T')[0];
   document.getElementById('ag-edit-id').value = id || '';
   if (id) {
-    const e = agendaEventos.find(x => x.id === id);
+    const e = agendaEventos.find(x => String(x.id) === String(id));
+    if (!e) { alert('No encuentro ese evento para editar.'); return; }
     document.getElementById('modalAgendaTitle').textContent = 'Editar Evento';
     document.getElementById('ag-fecha').value        = e.fecha || '';
     document.getElementById('ag-hora').value         = e.hora || '';
@@ -8385,7 +8386,7 @@ function openModalAgenda(id) {
 }
 
 function saveEventoAgenda() {
-  const id     = parseInt(document.getElementById('ag-edit-id').value) || null;
+  const id     = document.getElementById('ag-edit-id').value || null;
   const tipo   = document.getElementById('ag-tipo').value;
   const usaRango = (tipo === 'viaje' || tipo === 'evento');
   const fechaInicio = document.getElementById('ag-fecha-inicio').value;
@@ -8401,7 +8402,7 @@ function saveEventoAgenda() {
     ...(hora && { hora }),
     ...(usaRango && { fechaInicio, fechaFin }) };
   if (id) {
-    const idx = agendaEventos.findIndex(e => e.id === id);
+    const idx = agendaEventos.findIndex(e => String(e.id) === String(id));
     if (idx >= 0) agendaEventos[idx] = evento;
   } else {
     agendaEventos.push(evento);
@@ -8416,7 +8417,7 @@ function saveEventoAgenda() {
 
 function deleteEventoAgenda(id) {
   if (!confirm('¿Eliminar este evento?')) return;
-  agendaEventos = agendaEventos.filter(e => e.id !== id);
+  agendaEventos = agendaEventos.filter(e => String(e.id) !== String(id));
   saveAgenda();
   sbAgendaDelete(id);
   renderAgenda();
@@ -8424,7 +8425,7 @@ function deleteEventoAgenda(id) {
 }
 
 function toggleEstadoAgenda(id) {
-  const e = agendaEventos.find(x => x.id === id);
+  const e = agendaEventos.find(x => String(x.id) === String(id));
   if (!e) return;
   e.estado = e.estado === 'hecho' ? 'pendiente' : 'hecho';
   saveAgenda();
@@ -8500,7 +8501,7 @@ function renderAgendaAlertas() {
       </div>
       <div style="display:flex;align-items:center;gap:10px">
         <span style="font-size:12px;font-weight:600;color:${t.color}">${cuando}</span>
-        <button onclick="toggleEstadoAgenda(${e.id})" class="btn btn-ghost" style="font-size:11px;padding:3px 8px">✓ Hecho</button>
+        <button onclick="toggleEstadoAgenda('${e.id}')" class="btn btn-ghost" style="font-size:11px;padding:3px 8px">✓ Hecho</button>
       </div>
     </div>`;
   }).join('');
@@ -8603,9 +8604,9 @@ function renderAgenda() {
         const label    = esInicio ? `${AGENDA_TIPO[e.tipo]?.emoji||'✈️'} ${e.desc}`
                        : esFin    ? `✦ hasta aquí`
                        : `·`;
-        return `<div class="cal-evento cal-evento-${e.tipo} ${posClass}" onclick="openModalAgenda(${e.id})">${label}</div>`;
+        return `<div class="cal-evento cal-evento-${e.tipo} ${posClass}" onclick="openModalAgenda('${e.id}')">${label}</div>`;
       }).join('')}
-      ${evsDia.map(e => `<div class="cal-evento cal-evento-${e.tipo}${e.estado==='hecho'?' cal-evento-hecho':''}" onclick="openModalAgenda(${e.id})">
+      ${evsDia.map(e => `<div class="cal-evento cal-evento-${e.tipo}${e.estado==='hecho'?' cal-evento-hecho':''}" onclick="openModalAgenda('${e.id}')">
         ${AGENDA_TIPO[e.tipo]?.emoji || '📝'} ${e.desc}
       </div>`).join('')}
     </div>`;
@@ -8638,9 +8639,9 @@ function renderAgenda() {
         ${e.notas?`<div style="font-size:12px;color:var(--text);margin-top:5px;white-space:pre-wrap;line-height:1.5">${String(e.notas).replace(/</g,'&lt;')}</div>`:''}
       </div>
       <div style="display:flex;gap:4px">
-        <button onclick="toggleEstadoAgenda(${e.id})" class="btn btn-ghost" style="font-size:11px;padding:3px 8px">${hecho?'↩':'✓'}</button>
-        <button onclick="openModalAgenda(${e.id})" class="btn btn-ghost" style="font-size:11px;padding:3px 8px">✏️</button>
-        <button onclick="deleteEventoAgenda(${e.id})" class="btn btn-ghost" style="font-size:11px;padding:3px 8px;color:var(--red);border-color:var(--red)">✕</button>
+        <button onclick="toggleEstadoAgenda('${e.id}')" class="btn btn-ghost" style="font-size:11px;padding:3px 8px">${hecho?'↩':'✓'}</button>
+        <button onclick="openModalAgenda('${e.id}')" class="btn btn-ghost" style="font-size:11px;padding:3px 8px">✏️</button>
+        <button onclick="deleteEventoAgenda('${e.id}')" class="btn btn-ghost" style="font-size:11px;padding:3px 8px;color:var(--red);border-color:var(--red)">✕</button>
       </div>
       <span style="font-size:11px;padding:3px 8px;border-radius:4px;background:${hecho?'var(--surface2)':t.bg};color:${hecho?'var(--muted)':t.color};white-space:nowrap">${hecho?'Hecho':e.estado==='cancelado'?'Cancelado':'Pendiente'}</span>
     </div>`;
@@ -9477,7 +9478,7 @@ function renderAgendaAlertas() {
       </div>
       <div style="display:flex;align-items:center;gap:10px">
         <span style="font-size:12px;font-weight:600;color:${t.color}">${cuando}</span>
-        <button onclick="toggleEstadoAgenda(${e.id})" class="btn btn-ghost" style="font-size:11px;padding:3px 8px">✓ Hecho</button>
+        <button onclick="toggleEstadoAgenda('${e.id}')" class="btn btn-ghost" style="font-size:11px;padding:3px 8px">✓ Hecho</button>
       </div>
     </div>`;
   }).join('');
