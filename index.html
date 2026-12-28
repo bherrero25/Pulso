@@ -2961,7 +2961,7 @@ async function doLogin() {
 
 // ===== DETECTOR DE VERSIÓN NUEVA =====
 // Evita que un ordenador se quede con una versión vieja en caché sin enterarse.
-const PULSO_VERSION = '26.10.20-9';
+const PULSO_VERSION = '26.10.20-10';
 async function comprobarVersion() {
   try {
     const r = await fetch('version.json?t=' + Date.now(), { cache: 'no-store' });
@@ -9706,6 +9706,18 @@ function mostrarInformeAnual(anio) {
         <li>Cartera de fondos: <strong>${fmt(fondosValor)}</strong> (invertido ${fmt(fondosCoste)}, ${fondosValor>=fondosCoste?'+':''}${fmt(fondosValor-fondosCoste)})</li>
         <li>Seguros contratados: ${(seguros||[]).length}, prima anual total ${fmt(primaSeguros)}</li>
       </ul>
+      ${(anio===2026||anio===2027) ? `${seccion('Comparativa pagos fijos 2026 → 2027')}
+      <div style="font-size:12px;color:var(--muted);margin-bottom:10px;line-height:1.6">Gasto fijo al mes (ortodoncia, universidades, mensualidades y pisos). Las universidades (UPV/UPM) solo cuentan de septiembre a marzo.</div>
+      ${[['Hasta dic 2026',1128,false],['Ene–Mar 2027',816,true],['May–Ago 2027',655,true],['Sep–Dic 2027',768,true]].map(c => {
+        const pct = Math.round(c[1]/1128*100);
+        return `<div style="display:flex;align-items:center;gap:10px;margin-bottom:8px;font-size:12px">
+          <div style="flex:0 0 130px;white-space:nowrap">${c[0]}</div>
+          <div style="flex:1;height:14px;background:var(--surface2);border-radius:7px;overflow:hidden"><div style="height:100%;width:${pct}%;background:${c[2]?'var(--green)':'var(--accent)'}"></div></div>
+          <div style="flex:0 0 72px;text-align:right;font-family:var(--font-mono);font-weight:600">${c[1]} €</div>
+        </div>`;
+      }).join('')}
+      <div style="font-size:12px;color:var(--muted);margin-top:10px;line-height:1.6">Ahorro frente a hasta diciembre: <strong style="color:var(--green)">−312 €/mes</strong> (ene–mar), <strong style="color:var(--green)">−473 €/mes</strong> (verano, sin curso) y <strong style="color:var(--green)">−361 €/mes</strong> (sep–dic). Recuerda reflejar los importes nuevos en <strong>Pagos Fijos</strong>.</div>` : ''}
+
       ${nExcluidos > 0 ? `<div style="font-size:11px;color:var(--muted);margin-top:18px;border-top:1px solid var(--border);padding-top:10px">ℹ️ Este informe excluye ${nExcluidos} movimientos "de paso" (reintegros y el circuito del dentista): dinero que entra y sale sin ser ingreso ni gasto real tuyo.</div>` : ''}
     </div>`;
   document.body.appendChild(overlay);
