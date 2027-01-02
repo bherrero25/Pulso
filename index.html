@@ -2970,7 +2970,7 @@ async function doLogin() {
 
 // ===== DETECTOR DE VERSIÓN NUEVA =====
 // Evita que un ordenador se quede con una versión vieja en caché sin enterarse.
-const PULSO_VERSION = '26.10.20-12';
+const PULSO_VERSION = '26.10.20-13';
 async function comprobarVersion() {
   try {
     const r = await fetch('version.json?t=' + Date.now(), { cache: 'no-store' });
@@ -4827,17 +4827,24 @@ function importCSV(input) {
         newTx.push({ id: Date.now() + i, fecha, desc, tipo, importe, cat, cuenta });
       }
 
-      // Importación SIEMPRE en modo REEMPLAZAR: Pulso queda idéntico al CSV de Airtable.
-      // Betsabé lleva TODO el histórico en Airtable y no apunta a mano dentro de Pulso, así que
-      // reemplazar es lo correcto y elimina de raíz los duplicados (incluso los de fecha cambiada,
-      // que el modo "Añadir" no sabía detectar porque veía otra fecha y los metía otra vez).
+      // Importación POR AÑO: se reemplazan solo los años que trae el CSV y se conservan los demás.
+      // Betsabé tiene ahora una tabla de Airtable por año, así que importar el CSV de 2027 debe
+      // actualizar 2027 y DEJAR 2026 intacto. Dentro del año importado se reemplaza (limpia
+      // duplicados, incluso los de fecha cambiada que el antiguo modo "Añadir" no detectaba).
       const modo = 'reemplazar';
       let duplicadosOmitidos = 0;
+      const aniosCSV = [...new Set(newTx.map(t => (t.fecha||'').substring(0,4)).filter(Boolean))].sort();
+      const conservadas = transactions.filter(t => !aniosCSV.includes((t.fecha||'').substring(0,4)));
+      if (newTx.length === 0) { alert('El CSV no tiene movimientos válidos. No se ha cambiado nada en Pulso.'); input.value = ''; return; }
       if (transactions.length > 0) {
-        const ok = confirm(`Vas a REEMPLAZAR las ${transactions.length} transacciones de Pulso por las ${newTx.length} del CSV de Airtable.\n\nPulso quedará EXACTAMENTE igual que Airtable: se limpian duplicados y desaparece cualquier movimiento que ya no esté en el CSV.\n\n¿Continuar?`);
+        const nAfectadas = transactions.length - conservadas.length;
+        const msg = conservadas.length > 0
+          ? `Vas a actualizar los movimientos de ${aniosCSV.join(', ')} con los ${newTx.length} del CSV.\n\n• Se REEMPLAZAN los ${nAfectadas} de ${aniosCSV.join(', ')} que ya había (se limpian duplicados).\n• Se CONSERVAN los ${conservadas.length} de otros años (p.ej. 2026).\n\n¿Continuar?`
+          : `Vas a cargar ${newTx.length} transacciones de ${aniosCSV.join(', ')} en Pulso.\n\n¿Continuar?`;
+        const ok = confirm(msg);
         if (!ok) { input.value = ''; return; }
       }
-      transactions = newTx;
+      transactions = conservadas.concat(newTx);
       _txDirty = true;
       _mirrorDeletePendiente = true; // el próximo guardado eliminará de la nube lo que no esté en el CSV
 
@@ -4856,7 +4863,7 @@ function importCSV(input) {
         if (idxCuenta >= 0) { activos[idxCuenta].valor = saldoR; saveAll(); }
       }
 
-      alert(`✓ ${modo === 'reemplazar' ? newTx.length + ' transacciones cargadas (reemplazando las anteriores)' : (newTx.length - duplicadosOmitidos) + ' transacciones añadidas'}.${duplicadosOmitidos > 0 ? `\n(${duplicadosOmitidos} ya existían y se han omitido para no duplicar)` : ''}${skipped > 0 ? `\n(${skipped} filas omitidas)` : ''}\n\nLos fondos de Investing NO se han tocado.`);
+      alert(`✓ ${newTx.length} movimientos de ${aniosCSV.join(', ') || '—'} cargados.${conservadas.length > 0 ? `\nSe conservan ${conservadas.length} movimientos de otros años.` : ''}${skipped > 0 ? `\n(${skipped} filas omitidas)` : ''}\n\nLos fondos de Investing NO se han tocado.`);
     } catch(err) {
       alert('Error al procesar el CSV: ' + err.message);
     }
