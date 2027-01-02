@@ -2970,7 +2970,7 @@ async function doLogin() {
 
 // ===== DETECTOR DE VERSIÓN NUEVA =====
 // Evita que un ordenador se quede con una versión vieja en caché sin enterarse.
-const PULSO_VERSION = '26.10.20-11';
+const PULSO_VERSION = '26.10.20-12';
 async function comprobarVersion() {
   try {
     const r = await fetch('version.json?t=' + Date.now(), { cache: 'no-store' });
@@ -9532,7 +9532,12 @@ function imprimirInformeAnual() {
 }
 
 function mostrarInformeAnual(anio) {
-  anio = anio || new Date().getFullYear();
+  // Si no se pide un año, abrir en el último año que tenga movimientos
+  // (en enero el año en curso aún está vacío y saldría en blanco).
+  if (!anio) {
+    const aniosConDatos = [...new Set(transactions.map(t => (t.fecha||'').substring(0,4)).filter(Boolean))].map(Number).sort((a,b)=>a-b);
+    anio = aniosConDatos.length ? aniosConDatos[aniosConDatos.length-1] : new Date().getFullYear();
+  }
   // Fuera del informe los movimientos "de paso" (misma regla global que Tesorería):
   // reintegros y el circuito del dentista, que inflan ingresos y gastos sin ser reales.
   const txA = transactions.filter(t => (t.fecha || '').startsWith(String(anio)) && !esMovimientoDePaso(t));
