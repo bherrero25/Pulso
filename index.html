@@ -1567,6 +1567,13 @@
     </div>
 
     <!-- Lista de viajes -->
+    <div style="display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:10px;margin-bottom:12px">
+      <div style="font-family:var(--font-display);font-size:18px;font-weight:600">Todos los viajes</div>
+      <div style="display:flex;align-items:center;gap:8px">
+        <label style="font-size:11px;color:var(--muted)">Ver año:</label>
+        <select class="month-selector" id="vj-anio-filter" onchange="renderViajes()" style="padding:6px 12px;font-size:12px"></select>
+      </div>
+    </div>
     <div id="viajes-list"></div>
   </div>
 
@@ -2970,7 +2977,7 @@ async function doLogin() {
 
 // ===== DETECTOR DE VERSIÓN NUEVA =====
 // Evita que un ordenador se quede con una versión vieja en caché sin enterarse.
-const PULSO_VERSION = '26.10.20-13';
+const PULSO_VERSION = '26.10.20-14';
 async function comprobarVersion() {
   try {
     const r = await fetch('version.json?t=' + Date.now(), { cache: 'no-store' });
@@ -7011,7 +7018,25 @@ function renderViajes() {
     return (a.fechaInicio||'').localeCompare(b.fechaInicio||'');
   });
 
-  listaEl.innerHTML = sorted.map(v => {
+  // Filtro por año de la lista de viajes (conserva la selección entre renders)
+  const _vjAnioOf = v => (v.fechaInicio || v.fechaFin || '').substring(0,4);
+  const selAnioVj = document.getElementById('vj-anio-filter');
+  let anioFiltroVj = 'all';
+  if (selAnioVj) {
+    const prev = selAnioVj.value || 'all';
+    const aniosV = [...new Set(viajes.map(_vjAnioOf).filter(Boolean))].sort().reverse();
+    selAnioVj.innerHTML = '<option value="all">Todos los años</option>' + aniosV.map(a => `<option value="${a}">${a}</option>`).join('');
+    selAnioVj.value = [...selAnioVj.options].some(o => o.value === prev) ? prev : 'all';
+    anioFiltroVj = selAnioVj.value;
+  }
+  const listaViajes = anioFiltroVj === 'all' ? sorted : sorted.filter(v => _vjAnioOf(v) === anioFiltroVj);
+
+  if (listaViajes.length === 0) {
+    listaEl.innerHTML = `<div class="empty-state"><div class="empty-icon">✈️</div>No hay viajes en ${anioFiltroVj}.</div>`;
+    return;
+  }
+
+  listaEl.innerHTML = listaViajes.map(v => {
     const gr = gastoRealViaje(v);
     const pctGasto = v.presupuesto > 0 ? Math.min(100, (gr/v.presupuesto)*100) : 0;
     const dias = v.fechaInicio && v.fechaFin ? 
